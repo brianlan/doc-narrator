@@ -18,7 +18,7 @@ Deliver a Dockerized Python CLI that converts PDFs or ordered image folders into
 -->
 
 **Language/Version**: Python 3.11  
-**Primary Dependencies**: Typer for CLI orchestration, Pydantic for configuration validation, pdf2image & Pillow for PDF rendering, PyTorch + ModelScope runtime for Qwen3 VLM invocation, Gradio client or EdgeTTS-compatible library for bilingual TTS, rich for logging.  
+**Primary Dependencies**: Typer for CLI orchestration, Pydantic for configuration validation, pdf2image & Pillow for PDF rendering, PyTorch + ModelScope runtime for Qwen3 VLM invocation, EdgeTTS for bilingual speech synthesis, rich for logging.  
 **Storage**: Local filesystem directories for inputs, intermediary artifacts, checkpoints, and outputs.  
 **Testing**: pytest with pytest-benchmark for performance assertions, plus golden transcript/audio fixtures for integration tests.  
 **Target Platform**: Linux hosts with NVIDIA GPUs accessible inside Docker (CUDA 12) and offline access to `/ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8`.  
@@ -67,19 +67,27 @@ src/
 │   └── schemas.py
 ├── pipelines/
 │   ├── pdf_ingest.py
+│   ├── image_ingest.py
 │   ├── vlm_extraction.py
 │   └── tts_synthesis.py
 ├── checkpoints/
 │   └── manager.py
 └── utils/
     ├── logging.py
-    └── docker_runtime.py
+    ├── docker_runtime.py
+    └── output_packager.py
 
 tests/
 ├── unit/
 │   ├── test_config_validation.py
 │   ├── test_pdf_ingest.py
-│   └── test_checkpoint_manager.py
+│   ├── test_image_ingest.py
+│   ├── test_vlm_extraction.py
+│   ├── test_tts_synthesis.py
+│   ├── test_checkpoint_manager.py
+│   ├── test_logging.py
+│   ├── test_docker_runtime.py
+│   └── test_orchestrator.py
 ├── integration/
 │   ├── test_full_pdf_flow.py
 │   ├── test_resume_flow.py

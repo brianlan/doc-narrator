@@ -6,7 +6,13 @@
 - Sample PDF or image folder for validation.
 
 ## 2. Prepare Configuration
-Create `config/narration.yaml`:
+Copy the sample config and customize:
+
+```bash
+cp config/narration.example.yaml config/narration.yaml
+```
+
+Edit `config/narration.yaml`:
 
 ```yaml
 input_type: pdf
