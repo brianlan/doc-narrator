@@ -695,8 +695,8 @@ update_all_existing_agents() {
     
     # If no agent files exist, create a default Claude file
     if [[ "$found_agent" == false ]]; then
-        log_info "No existing agent files found, creating default Claude file..."
-        update_agent_file "$CLAUDE_FILE" "Claude Code"
+        log_info "No existing agent files found, creating default AGENTS.md file for Codex-compatible tooling..."
+        update_agent_file "$AGENTS_FILE" "Codex CLI"
     fi
 }
 print_summary() {
@@ -769,4 +769,3 @@ main() {
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     main "$@"
 fi
-

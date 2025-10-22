@@ -1,0 +1,155 @@
+openapi: 3.1.0
+info:
+  title: Doc Narrator Pipeline Contracts
+  version: 0.1.0
+servers:
+  - url: https://doc-narrator.internal/api/v1
+paths:
+  /narrations:
+    post:
+      summary: Start a new document-to-audio conversion job
+      operationId: createNarrationJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNarrationRequest'
+      responses:
+        '202':
+          description: Narration job accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NarrationJob'
+        '400':
+          description: Invalid configuration payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /narrations/{jobId}:
+    get:
+      summary: Retrieve narration job status and checkpoints
+      operationId: getNarrationJob
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job status payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NarrationJob'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /narrations/{jobId}/resume:
+    post:
+      summary: Resume a paused or failed narration job
+      operationId: resumeNarrationJob
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Job resume accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NarrationJob'
+        '409':
+          description: Job cannot be resumed (already running or complete)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    CreateNarrationRequest:
+      type: object
+      required:
+        - inputType
+        - inputPath
+        - outputPath
+        - modelPath
+      properties:
+        inputType:
+          type: string
+          enum: [pdf, image_folder]
+        inputPath:
+          type: string
+          example: /data/manuals/robotics.pdf
+        outputPath:
+          type: string
+        modelPath:
+          type: string
+          example: /ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8
+        dpi:
+          type: integer
+          default: 300
+        audioSplitSeconds:
+          type: integer
+          default: 600
+        maxRetries:
+          type: integer
+          default: 3
+        batchSize:
+          type: integer
+          default: 4
+        languageOverrides:
+          type: object
+          additionalProperties:
+            type: string
+            description: ISO-639-1 language code
+    NarrationJob:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, running, paused, failed, completed]
+        totalPages:
+          type: integer
+        processedPages:
+          type: integer
+        checkpoints:
+          $ref: '#/components/schemas/Checkpoint'
+        transcriptsUri:
+          type: string
+        audioUri:
+          type: string
+    Checkpoint:
+      type: object
+      properties:
+        lastCompletedStage:
+          type: string
+          enum: [init, images, text, audio]
+        lastProcessedPage:
+          type: integer
+        resumeToken:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
