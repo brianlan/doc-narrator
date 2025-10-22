@@ -21,10 +21,10 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Add Typer, Pydantic, pdf2image, Pillow, torch, modelscope, edge-tts, rich, pytest, and pytest-benchmark dependencies in `pyproject.toml`
-- [ ] T002 Create package scaffold with empty initializers in `src/__init__.py`
-- [ ] T003 Author GPU-enabled base image recipe in `docker/Dockerfile`
-- [ ] T004 Publish editable sample configuration template in `config/narration.example.yaml`
+- [X] T001 Add Typer, Pydantic, pdf2image, Pillow, torch, modelscope, edge-tts, rich, pytest, and pytest-benchmark dependencies in `pyproject.toml`
+- [X] T002 Create package scaffold with empty initializers in `src/__init__.py`
+- [X] T003 Author GPU-enabled base image recipe in `docker/Dockerfile`
+- [X] T004 Publish editable sample configuration template in `config/narration.example.yaml`
 
 ---
 

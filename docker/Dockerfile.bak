@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1.6
+
+FROM nvidia/cuda:12.2.0-cudnn9-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    VIRTUAL_ENV=/opt/venv
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        python3.11 \
+        python3.11-venv \
+        python3.11-distutils \
+        build-essential \
+        pkg-config \
+        git \
+        curl \
+        ca-certificates \
+        poppler-utils && \
+    curl -sS https://bootstrap.pypa.io/get-pip.py | python3.11 && \
+    python3.11 -m venv "${VIRTUAL_ENV}" && \
+    "${VIRTUAL_ENV}/bin/pip" install --upgrade pip setuptools wheel && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+
+WORKDIR /workspace
+
+# Install project dependencies ahead of time for layer caching.
+COPY pyproject.toml /workspace/pyproject.toml
+COPY src /workspace/src
+
+RUN pip install --upgrade pip && \
+    pip install -e .[tests]
+
+# Copy remaining application sources (config files, scripts, etc.).
+COPY . /workspace
+
+CMD ["python", "-m", "typer", "doc_narrator.cli", "app"]

@@ -1,0 +1,13 @@
+# Sample configuration for Doc Narrator CLI
+input_type: pdf
+input_path: /data/manuals/example.pdf
+output_path: /data/outputs/example-audio
+model_path: /ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8
+dpi: 300
+language_overrides:
+  "1-5": en
+  "6-10": zh
+audio_split_seconds: 600
+max_retries: 3
+batch_size: 4
+gpu_device: cuda:0
