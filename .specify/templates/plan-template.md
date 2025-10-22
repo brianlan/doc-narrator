@@ -31,7 +31,11 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- ✅ TDD-First: Identify the failing automated tests that will define success for the feature before implementation begins.
+- ✅ Automation: Confirm the CI pipeline runs the required unit, integration, regression, and static checks for this feature and note any tooling updates needed.
+- ✅ UX Consistency: Document how the change preserves or updates Doc Narrator's user experience conventions and supporting documentation.
+- ✅ Performance Guardrails: Establish measurable latency/throughput/memory budgets and describe how they will be enforced in tests or monitoring.
+- ✅ Rationale Documentation: Capture any principle waivers with explicit justification in the spec/plan before proceeding.
 
 ## Project Structure
 

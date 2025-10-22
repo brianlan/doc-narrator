@@ -5,6 +5,11 @@
 **Status**: Draft  
 **Input**: User description: "$ARGUMENTS"
 
+**Constitution Alignment**:
+- List the automated tests (unit/integration/end-to-end) that will be written first and enforced in CI.
+- Note any UX documentation or help content updates required to maintain consistency.
+- Define initial performance budgets (throughput, latency, memory) and describe how they will be validated.
+
 ## User Scenarios & Testing *(mandatory)*
 
 <!--
@@ -99,6 +104,13 @@
 
 - **[Entity 1]**: [What it represents, key attributes without implementation]
 - **[Entity 2]**: [What it represents, relationships to other entities]
+
+## Performance & Automation Guardrails *(mandatory)*
+
+- **Performance Budgets**: [e.g., "Process 20 PDF pages/minute", "Generate audio within 5s/page"]
+- **Test Enforcement**: [Describe how budgets and key behaviours are enforced by automated tests run before implementation]
+- **CI Coverage**: [List required CI jobs (unit, integration, lint, regression) and any new tooling]
+- **Documentation Updates**: [Identify quickstart/help sections that must change to stay aligned with the experience]
 
 ## Success Criteria *(mandatory)*
 
