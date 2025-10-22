@@ -63,6 +63,7 @@ A product manager processes a bilingual presentation containing English and Chin
 - Local VLM path is unreachable or model files are missing.
 - TTS synthesis exceeds maximum duration for a single file.
 - Configured Docker resources (CPU/GPU/memory) are insufficient for model inference.
+- A page repeatedly fails VLM extraction after retries, requiring operator investigation before re-run.
 
 ## Requirements *(mandatory)*
 
@@ -82,6 +83,7 @@ A product manager processes a bilingual presentation containing English and Chin
 - **FR-012**: Upon completion, the system MUST deliver organized outputs (transcripts, audio segments, metadata) in a structured directory or packaged archive defined by configuration.
 - **FR-013**: The process MUST fail fast with actionable error messages when required resources (model path, output directory, configuration fields) are missing or invalid.
 - **FR-014**: The solution MUST provide verification hooks (e.g., dry-run or validation command) that check configuration and environment readiness before full processing begins.
+- **FR-015**: When the vision-language model fails to extract text for a page, the workflow MUST retry a capped number of times and terminate the job with a clear error if the page remains unprocessed, preventing distribution of incomplete audio.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -112,3 +114,9 @@ A product manager processes a bilingual presentation containing English and Chin
 - Approved TTS engines already support Chinese and English output with appropriate pronunciation controls.
 - Users have permissions to mount the `/ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8` directory inside the container.
 - Source documents are legally cleared for processing and comply with organizational data-handling policies.
+
+## Clarifications
+
+### Session 2025-10-22
+
+- Q: How should the workflow respond when the vision-language model cannot extract text for a page after initial attempts? → A: Retry a limited number of times and fail the job if extraction still fails.
