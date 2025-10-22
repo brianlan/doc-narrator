@@ -1,0 +1,4 @@
+.codex/auth.json
+.codex/log/
+.codex/sessions/
+.codex/version.json
