@@ -34,20 +34,20 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T005 [P] Write configuration schema validation tests covering required fields and defaults in `tests/unit/test_config_validation.py`
-- [ ] T006 Implement `ProcessingConfig` Pydantic models and load helpers in `src/config/schemas.py`
-- [ ] T007 [P] Write CLI command contract tests for `narrate` subcommands in `tests/contract/test_cli_contract.py`
-- [ ] T008 Implement Typer CLI scaffold with `run`, `resume`, `validate`, and `clean` entrypoints in `src/cli/main.py`
-- [ ] T009 [P] Author checkpoint persistence unit tests for SQLite-backed storage in `tests/unit/test_checkpoint_manager.py`
-- [ ] T010 Implement SQLite checkpoint manager with CRUD operations in `src/checkpoints/manager.py`
-- [ ] T011 [P] Write structured logging unit tests for contextual metadata emission in `tests/unit/test_logging.py`
-- [ ] T012 Implement Rich-based logging utilities for CLI feedback in `src/utils/logging.py`
-- [ ] T013 [P] Write Docker runtime helper tests for GPU availability detection in `tests/unit/test_docker_runtime.py`
-- [ ] T014 Implement Docker runtime helper for environment probes in `src/utils/docker_runtime.py`
-- [ ] T015 [P] Write pipeline orchestrator stub tests asserting stage sequencing hooks in `tests/unit/test_orchestrator.py`
-- [ ] T016 Implement pipeline orchestrator skeleton coordinating ingest/extract/tts stages in `src/pipelines/orchestrator.py`
-- [ ] T017 [P] Author fail-fast resource validation tests for missing model/config paths in `tests/unit/test_cli_contract.py`
-- [ ] T018 Implement fail-fast resource validation in Typer commands within `src/cli/main.py`
+- [X] T005 [P] Write configuration schema validation tests covering required fields and defaults in `tests/unit/test_config_validation.py`
+- [X] T006 Implement `ProcessingConfig` Pydantic models and load helpers in `src/config/schemas.py`
+- [X] T007 [P] Write CLI command contract tests for `narrate` subcommands in `tests/contract/test_cli_contract.py`
+- [X] T008 Implement Typer CLI scaffold with `run`, `resume`, `validate`, and `clean` entrypoints in `src/cli/main.py`
+- [X] T009 [P] Author checkpoint persistence unit tests for SQLite-backed storage in `tests/unit/test_checkpoint_manager.py`
+- [X] T010 Implement SQLite checkpoint manager with CRUD operations in `src/checkpoints/manager.py`
+- [X] T011 [P] Write structured logging unit tests for contextual metadata emission in `tests/unit/test_logging.py`
+- [X] T012 Implement logging utilities for CLI feedback in `src/utils/logging.py`
+- [X] T013 [P] Write Docker runtime helper tests for GPU availability detection in `tests/unit/test_docker_runtime.py`
+- [X] T014 Implement Docker runtime helper for environment probes in `src/utils/docker_runtime.py`
+- [X] T015 [P] Write pipeline orchestrator stub tests asserting stage sequencing hooks in `tests/unit/test_orchestrator.py`
+- [X] T016 Implement pipeline orchestrator skeleton coordinating ingest/extract/tts stages in `src/pipelines/orchestrator.py`
+- [X] T017 [P] Author fail-fast resource validation tests for missing model/config paths in `tests/contract/test_cli_contract.py`
+- [X] T018 Implement fail-fast resource validation in Typer commands within `src/cli/main.py`
 
 ---
 
