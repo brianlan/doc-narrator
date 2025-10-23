@@ -22,11 +22,18 @@ model_path: /ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8
 dpi: 300
 language_overrides:
   "10-15": zh
+voice_overrides:
+  en: en-US-GuyNeural
+  zh: zh-CN-XiaoxiaoNeural
 audio_split_seconds: 600
 max_retries: 3
 batch_size: 4
 gpu_device: cuda:0
 ```
+
+`language_overrides` accepts single page indices or inclusive ranges in the
+format `start-end`. `voice_overrides` maps ISO-639-1 language codes to specific
+EdgeTTS-compatible voices; omit entries to fall back to the default voice map.
 
 ## 3. Build Docker Image
 
@@ -68,10 +75,13 @@ docker run --gpus all --rm \
   -v /data/outputs:/outputs \
   -v /ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8:/models/qwen \
   doc-narrator-cli \
-  narrate resume --job-id <job-uuid>
+  narrate resume --job-id <job-uuid> --checkpoint-db /outputs/robotics-audio/checkpoints.db
 ```
 
-The CLI reloads checkpoint state, skips completed pages, and continues processing.
+The CLI reloads checkpoint state, skips completed pages, and continues
+processing. If you only have the checkpoint database, provide
+`--checkpoint-db` without `--config`; the tool will reconstruct the snapshot
+automatically.
 
 ## 7. Verification Checklist
 - Confirm transcripts exclude headers, footers, and decorative elements.

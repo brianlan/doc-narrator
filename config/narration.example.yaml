@@ -7,6 +7,9 @@ dpi: 300
 language_overrides:
   "1-5": en
   "6-10": zh
+voice_overrides:
+  en: en-US-GuyNeural
+  zh: zh-CN-XiaoxiaoNeural
 audio_split_seconds: 600
 max_retries: 3
 batch_size: 4

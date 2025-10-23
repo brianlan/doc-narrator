@@ -18,7 +18,7 @@ Deliver a Dockerized Python CLI that converts PDFs or ordered image folders into
 -->
 
 **Language/Version**: Python 3.11  
-**Primary Dependencies**: Typer for CLI orchestration, Pydantic for configuration validation, pdf2image & Pillow for PDF rendering, PyTorch + ModelScope runtime for Qwen3 VLM invocation, EdgeTTS for bilingual speech synthesis, rich for logging.  
+**Primary Dependencies**: Typer for CLI orchestration, Pydantic for configuration validation, pdf2image & Pillow for PDF rendering, PyTorch + ModelScope runtime for Qwen3 VLM invocation, EdgeTTS for bilingual speech synthesis (configurable via `voice_overrides`), rich for logging.  
 **Storage**: Local filesystem directories for inputs, intermediary artifacts, checkpoints, and outputs.  
 **Testing**: pytest with pytest-benchmark for performance assertions, plus golden transcript/audio fixtures for integration tests.  
 **Target Platform**: Linux hosts with NVIDIA GPUs accessible inside Docker (CUDA 12) and offline access to `/ssd4/models/Qwen/Qwen3-VL-8B-Instruct-FP8`.  
@@ -32,7 +32,7 @@ Deliver a Dockerized Python CLI that converts PDFs or ordered image folders into
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
 - ✅ TDD-First: Commit to writing failing tests for PDF-to-image ordering, VLM exclusion rules, checkpoint resume integrity, and TTS splitting before implementation; capture them in `tests/integration/` and `tests/unit/`.
-- ✅ Automation: Extend CI to run unit, integration, regression, static, and benchmark checks for the CLI; add smoke-run scripts that execute against sample PDFs/images to guard against regressions.
+- ✅ Automation: Extend CI to run unit, integration, regression, static, and benchmark checks for the CLI; add smoke-run scripts that execute against sample PDFs/images (including bilingual fixtures) to guard against regressions.
 - ✅ UX Consistency: Update CLI usage docs, quickstart, and help output to mirror constitution expectations; ensure error messaging and summaries follow Doc Narrator style guidelines.
 - ✅ Performance Guardrails: Bake page throughput and audio latency assertions into automated benchmarks; monitor GPU memory budgets with profiling hooks surfaced in test logs.
 - ✅ Rationale Documentation: No waivers requested; all constraints align with constitution mandates.

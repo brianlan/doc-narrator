@@ -128,9 +128,9 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T044 Update quickstart instructions with final CLI commands in `specs/001-extract-narration-cli/quickstart.md`
-- [ ] T045 Add GPU benchmark harness covering throughput budgets in `scripts/benchmarks/narration_benchmark.py`
-- [ ] T046 Create smoke-run script for end-to-end validation in `scripts/smoke/run_doc_narrator_cli.sh`
+- [X] T044 Update quickstart instructions with final CLI commands in `specs/001-extract-narration-cli/quickstart.md`
+- [X] T045 Add GPU benchmark harness covering throughput budgets in `scripts/benchmarks/narration_benchmark.py`
+- [X] T046 Create smoke-run script for end-to-end validation in `scripts/smoke/run_doc_narrator_cli.sh`
 
 ---
 
