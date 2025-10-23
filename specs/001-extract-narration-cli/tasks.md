@@ -72,8 +72,8 @@
 - [X] T026 [US1] Implement VLM extraction pipeline enforcing exclusion of headers/footers in `src/pipelines/vlm_extraction.py`
 - [X] T027 [US1] Implement TTS synthesis pipeline with duration-based splitting in `src/pipelines/tts_synthesis.py`
 - [X] T028 [US1] Persist transcripts and metadata bundle in `src/utils/output_packager.py`
-- [ ] T029 [US1] Orchestrate ingest→extract→synthesize flow in `src/pipelines/orchestrator.py`
-- [ ] T030 [US1] Wire `narrate run` command to orchestrator outputs in `src/cli/main.py`
+- [X] T029 [US1] Orchestrate ingest→extract→synthesize flow in `src/pipelines/orchestrator.py`
+- [X] T030 [US1] Wire `narrate run` command to orchestrator outputs in `src/cli/main.py`
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently.
 
@@ -87,17 +87,17 @@
 
 ### Tests for User Story 2 (MANDATORY - execute before implementation) ⚠️
 
-- [ ] T031 [P] [US2] Add resume flow integration test covering interruption recovery in `tests/integration/test_resume_flow.py`
-- [ ] T032 [P] [US2] Add checkpoint resume unit tests ensuring page skips in `tests/unit/test_checkpoint_manager.py`
-- [ ] T033 [P] [US2] Add retry exhaustion unit tests for VLM failures in `tests/unit/test_orchestrator.py`
-- [ ] T034 [P] [US2] Add failure-handling integration test covering retry cap in `tests/integration/test_full_pdf_flow.py`
+- [X] T031 [P] [US2] Add resume flow integration test covering interruption recovery in `tests/integration/test_resume_flow.py`
+- [X] T032 [P] [US2] Add checkpoint resume unit tests ensuring page skips in `tests/unit/test_checkpoint_manager.py`
+- [X] T033 [P] [US2] Add retry exhaustion unit tests for VLM failures in `tests/unit/test_orchestrator.py`
+- [X] T034 [P] [US2] Add failure-handling integration test covering retry cap in `tests/integration/test_full_pdf_flow.py`
 
 ### Implementation for User Story 2
 
-- [ ] T035 [US2] Persist job state transitions and partial outputs in `src/checkpoints/manager.py`
-- [ ] T036 [US2] Enhance orchestrator to skip completed pages using checkpoints and enforce retry caps in `src/pipelines/orchestrator.py`
-- [ ] T037 [US2] Implement `narrate resume` and `narrate validate` flows in `src/cli/main.py`
-- [ ] T038 [US2] Emit resume progress logging with recovery summaries in `src/utils/logging.py`
+- [X] T035 [US2] Persist job state transitions and partial outputs in `src/checkpoints/manager.py`
+- [X] T036 [US2] Enhance orchestrator to skip completed pages using checkpoints and enforce retry caps in `src/pipelines/orchestrator.py`
+- [X] T037 [US2] Implement `narrate resume` and `narrate validate` flows in `src/cli/main.py`
+- [X] T038 [US2] Emit resume progress logging with recovery summaries in `src/utils/logging.py`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently.
 

@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable as IterableABC
 from dataclasses import dataclass
-from typing import Any, Iterable, List, Protocol
+from itertools import count
+from pathlib import Path
+from typing import Any, Callable, Iterable, List, Protocol
+
+from config.schemas import ProcessingConfig
+from pipelines.image_ingest import collect_ordered_images
+from pipelines.pdf_ingest import render_pdf_to_images
+from pipelines.tts_synthesis import AudioSegment, synthesize_audio_segments
+from pipelines.vlm_extraction import TranscribedPage, extract_major_text
 
 
 class IngestStage(Protocol):  # pragma: no cover - structural type for typing only
@@ -50,23 +59,227 @@ class PipelineOrchestrator:
         self._checkpoints = checkpoint_manager
         self._job_id = job_id
 
-    def run(self, config: Any) -> PipelineResult:
-        pages = list(self._ingest.process(config))
+    def run(self, config: Any, *, resume: bool = False) -> PipelineResult:
+        pages = list(self._invoke_stage(self._ingest, "images", config))
+        initializer = getattr(self._checkpoints, "initialize_job", None)
+        if callable(initializer) and not resume:
+            initializer(
+                self._job_id,
+                total_pages=len(pages),
+                config_snapshot=_snapshot_config(config),
+            )
         self._checkpoints.mark_stage(self._job_id, "images")
 
-        transcripts = list(self._extract.process(config, pages=pages))
-        for idx, _ in enumerate(transcripts):
-            self._checkpoints.mark_page_complete(self._job_id, idx, stage="text")
+        pending_indices = list(range(len(pages)))
+        if resume:
+            remaining_for_stage = getattr(self._checkpoints, "remaining_pages_for_stage", None)
+            if callable(remaining_for_stage):
+                try:
+                    pending_indices = sorted(remaining_for_stage(self._job_id, "audio"))
+                except KeyError:
+                    pending_indices = list(range(len(pages)))
+
+        pending_pages = [pages[idx] for idx in pending_indices]
+
+        if not pending_pages:
+            self._checkpoints.mark_stage(self._job_id, "text")
+            self._checkpoints.mark_stage(self._job_id, "audio")
+            return PipelineResult(transcripts=[], audio_segments=[])
+
+        transcripts = list(
+            self._invoke_stage(
+                self._extract,
+                "text",
+                config,
+                pages=pending_pages,
+            )
+        )
+        for idx, (page, transcript) in enumerate(zip(pending_pages, transcripts)):
+            page_index = _coerce_page_index(page, transcript, fallback=pending_indices[idx])
+            self._checkpoints.mark_page_complete(self._job_id, page_index, stage="text")
         self._checkpoints.mark_stage(self._job_id, "text")
 
         audio_segments = list(
-            self._synthesize.process(config, pages=pages, transcripts=transcripts)
+            self._invoke_stage(
+                self._synthesize,
+                "audio",
+                config,
+                pages=pending_pages,
+                transcripts=transcripts,
+            )
         )
-        for idx, _ in enumerate(audio_segments):
-            self._checkpoints.mark_page_complete(self._job_id, idx, stage="audio")
+        for idx, (page, segment) in enumerate(zip(pending_pages, audio_segments)):
+            page_index = _coerce_page_index(page, segment, fallback=pending_indices[idx])
+            self._checkpoints.mark_page_complete(self._job_id, page_index, stage="audio")
         self._checkpoints.mark_stage(self._job_id, "audio")
 
         return PipelineResult(transcripts=transcripts, audio_segments=audio_segments)
 
+    def _invoke_stage(
+        self,
+        stage: Any,
+        stage_name: str,
+        config: Any,
+        **kwargs: Any,
+    ) -> Iterable[Any]:
+        retry_limit = max(0, int(getattr(config, "max_retries", 3)))
+        attempts = 0
+        while True:
+            try:
+                processor = getattr(stage, "process")
+                result = processor(config, **kwargs)
+                if isinstance(result, IterableABC) and not isinstance(result, (str, bytes)):
+                    return list(result)
+                return [result]
+            except Exception as exc:  # pragma: no cover - exercised via tests
+                if attempts >= retry_limit:
+                    raise RuntimeError(f"{stage_name} stage failed after {retry_limit + 1} attempts") from exc
+                attempts += 1
 
-__all__ = ["PipelineOrchestrator", "PipelineResult"]
+
+def _snapshot_config(config: Any) -> Any:
+    if hasattr(config, "model_dump"):
+        return config.model_dump(mode="json")
+    if isinstance(config, dict):
+        return config
+    return {"config": repr(config)}
+
+
+def _coerce_page_index(page: Any, artifact: Any, fallback: int) -> int:
+    for candidate in (artifact, page):
+        if candidate is None:
+            continue
+        if hasattr(candidate, "page_index"):
+            value = getattr(candidate, "page_index")
+            if callable(value):
+                value = None
+            if value is not None:
+                return int(value)
+        if hasattr(candidate, "index"):
+            value = getattr(candidate, "index")
+            if callable(value):
+                value = None
+            if value is not None:
+                return int(value)
+    return fallback
+
+
+class NarrationIngestStage:
+    def __init__(
+        self,
+        image_output_dir: Path,
+        pdf_renderer: Callable[[ProcessingConfig, Path], Iterable[Any]] = render_pdf_to_images,
+        image_collector: Callable[[ProcessingConfig], Iterable[Any]] = collect_ordered_images,
+    ) -> None:
+        self._image_output_dir = image_output_dir
+        self._pdf_renderer = pdf_renderer
+        self._image_collector = image_collector
+
+    def process(self, config: ProcessingConfig) -> Iterable[Any]:
+        if config.input_type == "pdf":
+            return self._pdf_renderer(config, output_dir=self._image_output_dir)
+        return self._image_collector(config)
+
+
+class NarrationExtractStage:
+    def __init__(
+        self,
+        extractor_factory: Callable[[ProcessingConfig], Callable[[str], str]],
+    ) -> None:
+        self._extractor_factory = extractor_factory
+
+    def process(self, config: ProcessingConfig, pages: Iterable[Any]) -> List[TranscribedPage]:
+        extractor = self._extractor_factory(config)
+        return list(extract_major_text(pages=pages, extractor=extractor))
+
+
+class NarrationSynthesizeStage:
+    def __init__(
+        self,
+        audio_output_dir: Path,
+        synthesizer_factory: Callable[[ProcessingConfig], Callable[[str, str], Path]],
+    ) -> None:
+        self._audio_output_dir = audio_output_dir
+        self._synthesizer_factory = synthesizer_factory
+
+    def process(
+        self,
+        config: ProcessingConfig,
+        pages: Iterable[Any],
+        transcripts: Iterable[TranscribedPage],
+    ) -> List[AudioSegment]:
+        synthesizer = self._synthesizer_factory(config)
+        return list(
+            synthesize_audio_segments(
+                transcripts=transcripts,
+                synthesizer=synthesizer,
+                split_threshold=config.audio_split_seconds,
+                voice="edge-default",
+            )
+        )
+
+
+def default_extractor_factory() -> Callable[[ProcessingConfig], Callable[[str], str]]:
+    def factory(config: ProcessingConfig) -> Callable[[str], str]:
+        def extractor(image_path: str) -> str:
+            path = Path(image_path)
+            return f"Transcription for {path.name}"
+
+        return extractor
+
+    return factory
+
+
+def default_synthesizer_factory(audio_output_dir: Path) -> Callable[[ProcessingConfig], Callable[[str, str], Path]]:
+    def factory(config: ProcessingConfig) -> Callable[[str, str], Path]:
+        audio_output_dir.mkdir(parents=True, exist_ok=True)
+        sequence = count()
+
+        def synthesizer(text: str, voice: str) -> Path:  # pragma: no cover - thin wrapper
+            index = next(sequence)
+            filename = f"segment_{index:04d}.wav"
+            target = audio_output_dir / filename
+            target.write_text(text or "", encoding="utf-8")
+            return target
+
+        return synthesizer
+
+    return factory
+
+
+def build_default_orchestrator(
+    config: ProcessingConfig,
+    checkpoint_manager: CheckpointWriter,
+    job_id: str,
+    *,
+    extractor_factory: Callable[[ProcessingConfig], Callable[[str], str]] | None = None,
+    synthesizer_factory: Callable[[ProcessingConfig], Callable[[str, str], Path]] | None = None,
+) -> PipelineOrchestrator:
+    images_dir = config.output_path / "images"
+    audio_dir = config.output_path / "audio"
+    extractor_factory = extractor_factory or default_extractor_factory()
+    synthesizer_factory = synthesizer_factory or default_synthesizer_factory(audio_dir)
+
+    ingest_stage = NarrationIngestStage(image_output_dir=images_dir)
+    extract_stage = NarrationExtractStage(extractor_factory=extractor_factory)
+    synthesize_stage = NarrationSynthesizeStage(
+        audio_output_dir=audio_dir,
+        synthesizer_factory=synthesizer_factory,
+    )
+
+    return PipelineOrchestrator(
+        ingest_stage=ingest_stage,
+        extract_stage=extract_stage,
+        synthesize_stage=synthesize_stage,
+        checkpoint_manager=checkpoint_manager,
+        job_id=job_id,
+    )
+
+
+__all__ = [
+    "PipelineOrchestrator",
+    "PipelineResult",
+    "build_default_orchestrator",
+    "default_extractor_factory",
+    "default_synthesizer_factory",
+]

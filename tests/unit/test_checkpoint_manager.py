@@ -64,3 +64,14 @@ def test_mark_page_complete_tracks_progress(manager_module, db_path):
     assert state.last_processed_page == 1
     assert manager.completed_pages("job-123") == {0, 1}
     assert manager.remaining_pages("job-123") == {2}
+
+
+def test_remaining_pages_for_stage_considers_completed_entries(manager_module, db_path):
+    manager = manager_module.CheckpointManager(db_path)
+    manager.initialize_job("job-456", total_pages=4, config_snapshot={})
+
+    manager.mark_page_complete("job-456", 0, stage="audio")
+    manager.mark_page_complete("job-456", 2, stage="text")
+
+    assert manager.completed_pages_for_stage("job-456", "audio") == {0}
+    assert manager.remaining_pages_for_stage("job-456", "audio") == {1, 2, 3}

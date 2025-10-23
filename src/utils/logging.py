@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Iterable, Optional
 
 
 class JobContextFilter(logging.Filter):
@@ -55,4 +55,21 @@ def get_logger(name: str, job_id: Optional[str] = None) -> logging.Logger:
     return logger
 
 
-__all__ = ["configure_logging", "get_logger"]
+def log_resume_summary(
+    logger: logging.Logger,
+    *,
+    completed_pages: Iterable[int],
+    remaining_pages: Iterable[int],
+) -> None:
+    completed_list = sorted(set(completed_pages))
+    remaining_list = sorted(set(remaining_pages))
+    logger.info(
+        "Resume checkpoints: %d completed pages (%s), %d remaining pages (%s)",
+        len(completed_list),
+        ",".join(str(i) for i in completed_list) or "none",
+        len(remaining_list),
+        ",".join(str(i) for i in remaining_list) or "none",
+    )
+
+
+__all__ = ["configure_logging", "get_logger", "log_resume_summary"]

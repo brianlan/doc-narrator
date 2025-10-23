@@ -142,3 +142,29 @@ class CheckpointManager:
         state = self.get_state(job_id)
         completed = self.completed_pages(job_id)
         return set(range(state.total_pages)) - completed
+
+    def completed_pages_for_stage(self, job_id: str, stage: str) -> Set[int]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT page_index FROM page_progress WHERE job_id = ? AND stage = ?",
+                (job_id, stage),
+            ).fetchall()
+        return {row[0] for row in rows}
+
+    def remaining_pages_for_stage(self, job_id: str, stage: str) -> Set[int]:
+        state = self.get_state(job_id)
+        completed = self.completed_pages_for_stage(job_id, stage)
+        return set(range(state.total_pages)) - completed
+
+    def load_config_snapshot(self, job_id: str) -> Dict:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT config_snapshot FROM job_state WHERE job_id = ?",
+                (job_id,),
+            ).fetchone()
+
+        if row is None:
+            raise KeyError(f"Unknown job id {job_id}")
+
+        snapshot = row[0] or "{}"
+        return json.loads(snapshot)

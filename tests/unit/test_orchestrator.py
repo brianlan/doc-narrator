@@ -1,5 +1,7 @@
 import dataclasses
 
+import pytest
+
 
 @dataclasses.dataclass
 class FakeStage:
@@ -97,3 +99,40 @@ def test_orchestrator_updates_checkpoint_per_page():
         ("job-002", 0, "audio"),
         ("job-002", 1, "audio"),
     ]
+
+
+def test_orchestrator_raises_after_retry_exhaustion():
+    import importlib
+
+    orchestrator_mod = importlib.import_module("pipelines.orchestrator")
+
+    class FailingStage(FakeStage):
+        def __init__(self, name, events, fail_count):
+            super().__init__(name, events, None)
+            self._fail_count = fail_count
+
+        def process(self, config, pages=None, transcripts=None):
+            if self._fail_count:
+                self._fail_count -= 1
+                raise RuntimeError("stage failure")
+            return super().process(config, pages, transcripts)
+
+    events = []
+    ingest = FakeStage("ingest", events, ["page-1"])
+    extract = FailingStage("extract", events, fail_count=3)
+    synthesize = FakeStage("synthesize", events, ["audio"])
+    checkpoints = FakeCheckpointManager()
+
+    orchestrator = orchestrator_mod.PipelineOrchestrator(
+        ingest_stage=ingest,
+        extract_stage=extract,
+        synthesize_stage=synthesize,
+        checkpoint_manager=checkpoints,
+        job_id="job-003",
+    )
+
+    class Config:
+        max_retries = 2
+
+    with pytest.raises(RuntimeError):
+        orchestrator.run(Config())
