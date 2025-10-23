@@ -24,8 +24,15 @@ def sample_config(tmp_path):
 
 def test_resume_flow_invokes_pipeline(sample_config, monkeypatch):
     runner = CliRunner()
-    transcripts_payload = [{"page_index": 1, "text": "resumed text"}]
-    audio_payload = [{"page_index": 1, "segment_index": 0, "path": "segment.wav"}]
+    transcripts_payload = [{"page_index": 1, "text": "resumed text", "language": "en"}]
+    audio_payload = [
+        {
+            "page_index": 1,
+            "segment_index": 0,
+            "path": "segment.wav",
+            "voice": "en-US-Resume",
+        }
+    ]
 
     output_dir = Path(yaml.safe_load(Path(sample_config).read_text())['output_path'])
     manager = CheckpointManager(output_dir / "checkpoints.db")
@@ -64,3 +71,43 @@ def test_resume_flow_invokes_pipeline(sample_config, monkeypatch):
     assert "Resuming job job-resume-1" in result.stdout
     assert (output_dir / "transcripts.json").exists()
     assert (output_dir / "audio_segments.json").exists()
+
+
+def test_resume_uses_checkpoint_snapshot_when_config_missing(tmp_path, monkeypatch):
+    runner = CliRunner()
+    output_dir = tmp_path / "outputs"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_path = output_dir / "checkpoints.db"
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+
+    snapshot = {
+        "input_type": "pdf",
+        "input_path": str(tmp_path / "inputs" / "manual.pdf"),
+        "output_path": str(output_dir),
+        "model_path": str(model_dir),
+    }
+
+    manager = CheckpointManager(checkpoint_path)
+    manager.initialize_job("job-from-snapshot", total_pages=1, config_snapshot=snapshot)
+    manager.mark_page_complete("job-from-snapshot", 0, stage="audio")
+
+    captured = {}
+
+    def fake_execute_pipeline(cfg, job_id, resume=False, checkpoint_manager=None, logger=None):
+        captured["job_id"] = job_id
+        captured["config"] = cfg
+        return None
+
+    monkeypatch.setattr("cli.main.execute_pipeline", fake_execute_pipeline)
+
+    result = runner.invoke(
+        app,
+        ["resume", "job-from-snapshot", "--checkpoint-db", str(checkpoint_path)],
+    )
+
+    assert result.exit_code == 0
+    assert "Resuming job job-from-snapshot" in result.stdout
+    assert captured["job_id"] == "job-from-snapshot"
+    cfg = captured["config"]
+    assert str(cfg.output_path) == str(output_dir)

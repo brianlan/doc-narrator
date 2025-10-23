@@ -111,14 +111,14 @@
 
 ### Tests for User Story 3 (MANDATORY - execute before implementation) ⚠️
 
-- [ ] T039 [P] [US3] Add bilingual audio integration test validating pronunciation in `tests/integration/test_bilingual_audio.py`
-- [ ] T040 [P] [US3] Add language override unit tests in `tests/unit/test_tts_synthesis.py`
+- [X] T039 [P] [US3] Add bilingual audio integration test validating pronunciation in `tests/integration/test_bilingual_audio.py`
+- [X] T040 [P] [US3] Add language override unit tests in `tests/unit/test_tts_synthesis.py`
 
 ### Implementation for User Story 3
 
-- [ ] T041 [US3] Implement voice selection and language detection in `src/pipelines/tts_synthesis.py`
-- [ ] T042 [US3] Propagate per-page language metadata into transcripts in `src/pipelines/vlm_extraction.py`
-- [ ] T043 [US3] Validate language_override ranges in `src/config/schemas.py`
+- [X] T041 [US3] Implement voice selection and language detection in `src/pipelines/tts_synthesis.py`
+- [X] T042 [US3] Propagate per-page language metadata into transcripts in `src/pipelines/vlm_extraction.py`
+- [X] T043 [US3] Validate language_override ranges in `src/config/schemas.py`
 
 **Checkpoint**: All user stories should now be independently functional.
 

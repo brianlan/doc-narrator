@@ -15,6 +15,7 @@ def persist_outputs(transcripts: Iterable, audio_segments: Iterable, output_dir:
         {
             "page_index": _resolve_page_index(item),
             "text": _resolve_text(item),
+            "language": _resolve_language(item),
         }
         for item in transcripts
     ]
@@ -25,6 +26,7 @@ def persist_outputs(transcripts: Iterable, audio_segments: Iterable, output_dir:
             "page_index": _resolve_page_index(segment),
             "segment_index": _resolve_segment_index(segment),
             "path": _resolve_path(segment),
+            "voice": _resolve_voice(segment),
         }
         for segment in audio_segments
     ]
@@ -53,6 +55,13 @@ def _resolve_text(item: object) -> str:
     return str(getattr(item, "text", ""))
 
 
+def _resolve_language(item: object) -> str:
+    if isinstance(item, dict):
+        return str(item.get("language", "")) or "en"
+    value = getattr(item, "language", "")
+    return str(value) or "en"
+
+
 def _resolve_segment_index(item: object) -> int | None:
     if isinstance(item, dict):
         value = item.get("segment_index", item.get("index"))
@@ -71,4 +80,12 @@ def _resolve_path(item: object) -> str:
         value = item.get("path", "")
         return str(value)
     value = getattr(item, "path", "")
+    return str(value)
+
+
+def _resolve_voice(item: object) -> str:
+    if isinstance(item, dict):
+        value = item.get("voice", "")
+        return str(value)
+    value = getattr(item, "voice", "")
     return str(value)

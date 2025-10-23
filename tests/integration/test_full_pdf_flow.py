@@ -26,8 +26,15 @@ def sample_config(tmp_path):
 
 def test_full_flow_invokes_pipeline(sample_config, monkeypatch):
     runner = CliRunner()
-    transcripts_payload = [{"page_index": 0, "text": "hello world"}]
-    audio_payload = [{"page_index": 0, "segment_index": 0, "path": "segment.wav"}]
+    transcripts_payload = [{"page_index": 0, "text": "hello world", "language": "en"}]
+    audio_payload = [
+        {
+            "page_index": 0,
+            "segment_index": 0,
+            "path": "segment.wav",
+            "voice": "en-US-TestVoice",
+        }
+    ]
     invoked = {}
 
     def fake_execute_pipeline(cfg, job_id, resume=False, checkpoint_manager=None, logger=None):

@@ -9,6 +9,7 @@ from utils.output_packager import persist_outputs
 class FakeTranscript:
     index: int
     text: str
+    language: str = "en"
 
 
 @dataclass
@@ -16,6 +17,7 @@ class FakeSegment:
     page_index: int
     segment_index: int
     path: str
+    voice: str = "en-US"
 
 
 def test_persist_outputs_writes_json(tmp_path):
@@ -37,4 +39,6 @@ def test_persist_outputs_writes_json(tmp_path):
     segment_data = json.loads(segment_file.read_text())
 
     assert transcripts_data[0]["text"] == "Hello"
+    assert transcripts_data[0]["language"] == "en"
     assert segment_data[1]["path"].endswith("b.wav")
+    assert segment_data[1]["voice"] == "en-US"

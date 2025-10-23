@@ -6,12 +6,13 @@ from collections.abc import Iterable as IterableABC
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
-from typing import Any, Callable, Iterable, List, Protocol
+import re
+from typing import Any, Callable, Dict, Iterable, List, Protocol
 
 from config.schemas import ProcessingConfig
 from pipelines.image_ingest import collect_ordered_images
 from pipelines.pdf_ingest import render_pdf_to_images
-from pipelines.tts_synthesis import AudioSegment, synthesize_audio_segments
+from pipelines.tts_synthesis import AudioSegment, TranscribedPage as TtsTranscribedPage, synthesize_audio_segments
 from pipelines.vlm_extraction import TranscribedPage, extract_major_text
 
 
@@ -164,6 +165,35 @@ def _coerce_page_index(page: Any, artifact: Any, fallback: int) -> int:
     return fallback
 
 
+_CJK_PATTERN = re.compile("[\u3400-\u9fff]")
+
+
+def _contains_cjk(text: str) -> bool:
+    if not text:
+        return False
+    return bool(_CJK_PATTERN.search(text))
+
+
+def _expand_language_overrides(overrides: Dict[str, str]) -> Dict[int, str]:
+    mapping: Dict[int, str] = {}
+    for key, language in overrides.items():
+        lang_code = (language or "en").strip().lower() or "en"
+        if "-" in key:
+            start_str, end_str = key.split("-", 1)
+        else:
+            start_str = end_str = key
+        try:
+            start = int(start_str)
+            end = int(end_str)
+        except ValueError:
+            continue
+        if start < 0 or end < start:
+            continue
+        for index in range(start, end + 1):
+            mapping[index] = lang_code
+    return mapping
+
+
 class NarrationIngestStage:
     def __init__(
         self,
@@ -185,12 +215,25 @@ class NarrationExtractStage:
     def __init__(
         self,
         extractor_factory: Callable[[ProcessingConfig], Callable[[str], str]],
+        language_resolver_factory: Callable[[ProcessingConfig], Callable[[int, str], str]] | None = None,
     ) -> None:
         self._extractor_factory = extractor_factory
+        self._language_resolver_factory = language_resolver_factory
 
     def process(self, config: ProcessingConfig, pages: Iterable[Any]) -> List[TranscribedPage]:
         extractor = self._extractor_factory(config)
-        return list(extract_major_text(pages=pages, extractor=extractor))
+        language_resolver = (
+            self._language_resolver_factory(config)
+            if self._language_resolver_factory is not None
+            else None
+        )
+        return list(
+            extract_major_text(
+                pages=pages,
+                extractor=extractor,
+                language_resolver=language_resolver,
+            )
+        )
 
 
 class NarrationSynthesizeStage:
@@ -198,9 +241,11 @@ class NarrationSynthesizeStage:
         self,
         audio_output_dir: Path,
         synthesizer_factory: Callable[[ProcessingConfig], Callable[[str, str], Path]],
+        voice_resolver_factory: Callable[[ProcessingConfig], Callable[[TtsTranscribedPage], str]],
     ) -> None:
         self._audio_output_dir = audio_output_dir
         self._synthesizer_factory = synthesizer_factory
+        self._voice_resolver_factory = voice_resolver_factory
 
     def process(
         self,
@@ -209,12 +254,13 @@ class NarrationSynthesizeStage:
         transcripts: Iterable[TranscribedPage],
     ) -> List[AudioSegment]:
         synthesizer = self._synthesizer_factory(config)
+        voice_resolver = self._voice_resolver_factory(config)
         return list(
             synthesize_audio_segments(
                 transcripts=transcripts,
                 synthesizer=synthesizer,
                 split_threshold=config.audio_split_seconds,
-                voice="edge-default",
+                voice_resolver=voice_resolver,
             )
         )
 
@@ -226,6 +272,42 @@ def default_extractor_factory() -> Callable[[ProcessingConfig], Callable[[str], 
             return f"Transcription for {path.name}"
 
         return extractor
+
+    return factory
+
+
+def default_language_resolver_factory() -> Callable[[ProcessingConfig], Callable[[int, str], str]]:
+    def factory(config: ProcessingConfig) -> Callable[[int, str], str]:
+        overrides = _expand_language_overrides(config.language_overrides)
+
+        def resolver(page_index: int, text: str) -> str:
+            if page_index in overrides:
+                return overrides[page_index]
+            if _contains_cjk(text):
+                return "zh"
+            return "en"
+
+        return resolver
+
+    return factory
+
+
+def default_voice_resolver_factory() -> Callable[[ProcessingConfig], Callable[[TtsTranscribedPage], str]]:
+    voice_map = {
+        "zh": "zh-CN-XiaoxiaoNeural",
+        "en": "en-US-GuyNeural",
+    }
+
+    def factory(config: ProcessingConfig) -> Callable[[TtsTranscribedPage], str]:
+        overrides = {language.lower(): voice for language, voice in config.voice_overrides.items()}
+
+        def resolver(page: TtsTranscribedPage) -> str:
+            language = (getattr(page, "language", "en") or "en").lower()
+            if language in overrides:
+                return overrides[language]
+            return voice_map.get(language, voice_map["en"])
+
+        return resolver
 
     return factory
 
@@ -254,17 +336,25 @@ def build_default_orchestrator(
     *,
     extractor_factory: Callable[[ProcessingConfig], Callable[[str], str]] | None = None,
     synthesizer_factory: Callable[[ProcessingConfig], Callable[[str, str], Path]] | None = None,
+    language_resolver_factory: Callable[[ProcessingConfig], Callable[[int, str], str]] | None = None,
+    voice_resolver_factory: Callable[[ProcessingConfig], Callable[[TtsTranscribedPage], str]] | None = None,
 ) -> PipelineOrchestrator:
     images_dir = config.output_path / "images"
     audio_dir = config.output_path / "audio"
     extractor_factory = extractor_factory or default_extractor_factory()
     synthesizer_factory = synthesizer_factory or default_synthesizer_factory(audio_dir)
+    language_resolver_factory = language_resolver_factory or default_language_resolver_factory()
+    voice_resolver_factory = voice_resolver_factory or default_voice_resolver_factory()
 
     ingest_stage = NarrationIngestStage(image_output_dir=images_dir)
-    extract_stage = NarrationExtractStage(extractor_factory=extractor_factory)
+    extract_stage = NarrationExtractStage(
+        extractor_factory=extractor_factory,
+        language_resolver_factory=language_resolver_factory,
+    )
     synthesize_stage = NarrationSynthesizeStage(
         audio_output_dir=audio_dir,
         synthesizer_factory=synthesizer_factory,
+        voice_resolver_factory=voice_resolver_factory,
     )
 
     return PipelineOrchestrator(
@@ -281,5 +371,7 @@ __all__ = [
     "PipelineResult",
     "build_default_orchestrator",
     "default_extractor_factory",
+    "default_language_resolver_factory",
     "default_synthesizer_factory",
+    "default_voice_resolver_factory",
 ]

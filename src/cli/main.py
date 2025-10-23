@@ -119,18 +119,37 @@ def run(
 def resume(
     job_id: str = typer.Argument(..., help="Identifier for the job to resume."),
     config: Optional[Path] = typer.Option(None, "--config", "-c", help="Override config path."),
+    checkpoint_db: Optional[Path] = typer.Option(
+        None,
+        "--checkpoint-db",
+        help="Path to the checkpoint database if different from config output directory.",
+    ),
 ):
     """
     Resume a previously interrupted narration job.
     """
-    if config is None:
-        typer.echo("--config is required when resuming a job", err=True)
-        raise typer.Exit(code=1)
+    cfg: ProcessingConfig
+    checkpoint_path: Path
 
-    cfg = _load_config(config)
-    _ensure_model_path(cfg)
-    checkpoint_path = cfg.output_path / "checkpoints.db"
-    manager = CheckpointManager(checkpoint_path)
+    if config is not None:
+        cfg = _load_config(config)
+        _ensure_model_path(cfg)
+        checkpoint_path = checkpoint_db or (cfg.output_path / "checkpoints.db")
+        manager = CheckpointManager(checkpoint_path)
+    else:
+        if checkpoint_db is None:
+            typer.echo("Provide --config or --checkpoint-db when resuming a job", err=True)
+            raise typer.Exit(code=1)
+        checkpoint_path = checkpoint_db
+        manager = CheckpointManager(checkpoint_path)
+        try:
+            snapshot = manager.load_config_snapshot(job_id)
+        except KeyError as exc:
+            typer.echo(f"Unknown job id {job_id}", err=True)
+            raise typer.Exit(code=1) from exc
+        cfg = ProcessingConfig.model_validate(snapshot)
+        _ensure_model_path(cfg)
+
     logger = get_logger("narration", job_id=job_id)
 
     try:
@@ -197,19 +216,28 @@ def _prepare_artifacts(
 def _normalise_transcript(item: object, fallback: int) -> Dict:
     page_index = _extract_attr(item, ("page_index", "index"))
     text = _extract_text(item)
-    return {"page_index": page_index if page_index is not None else fallback, "text": text}
+    language_value = _extract_attr(item, ("language",))
+    language = str(language_value) if language_value else "en"
+    return {
+        "page_index": page_index if page_index is not None else fallback,
+        "text": text,
+        "language": language,
+    }
 
 
 def _normalise_segment(item: object, fallback: int) -> Dict:
     page_index = _extract_attr(item, ("page_index", "index"))
     segment_index = _extract_attr(item, ("segment_index", "index"))
     path_value = _extract_attr(item, ("path",))
+    voice = _extract_attr(item, ("voice",))
+    voice = "" if voice is None else str(voice)
     if path_value is None:
         path_value = ""
     return {
         "page_index": page_index if page_index is not None else 0,
         "segment_index": segment_index if segment_index is not None else fallback,
         "path": str(path_value),
+        "voice": voice,
     }
 
 

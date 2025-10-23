@@ -39,6 +39,7 @@ def test_image_folder_config_accepts_language_overrides(config_module):
         input_path="/data/pages",
         output_path="/tmp/audio",
         language_overrides={"1-3": "zh"},
+        voice_overrides={"EN": "en-custom"},
         audio_split_seconds=900,
         max_retries=5,
         batch_size=2,
@@ -48,11 +49,48 @@ def test_image_folder_config_accepts_language_overrides(config_module):
 
     assert cfg.input_type == "image_folder"
     assert cfg.language_overrides == {"1-3": "zh"}
+    assert cfg.voice_overrides == {"en": "en-custom"}
     assert cfg.audio_split_seconds == 900
     assert cfg.max_retries == 5
     assert cfg.batch_size == 2
     assert cfg.dpi == 200
     assert cfg.gpu_device == "cuda:1"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"start-end": "en"},
+        {"-1": "en"},
+        {"2-1": "en"},
+        {"0": "english"},
+    ],
+)
+def test_language_overrides_validate_ranges(overrides, config_module):
+    with pytest.raises(ValidationError):
+        config_module.ProcessingConfig(
+            input_type="pdf",
+            input_path="/tmp/doc.pdf",
+            output_path="/tmp/out",
+            language_overrides=overrides,
+        )
+
+
+@pytest.mark.parametrize(
+    "voice_overrides",
+    [
+        {"en": ""},
+        {"english": "voice"},
+    ],
+)
+def test_voice_overrides_validate(voice_overrides, config_module):
+    with pytest.raises(ValidationError):
+        config_module.ProcessingConfig(
+            input_type="pdf",
+            input_path="/tmp/doc.pdf",
+            output_path="/tmp/out",
+            voice_overrides=voice_overrides,
+        )
 
 
 @pytest.mark.parametrize(
