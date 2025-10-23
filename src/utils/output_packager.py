@@ -19,7 +19,7 @@ def persist_outputs(transcripts: Iterable, audio_segments: Iterable, output_dir:
         }
         for item in transcripts
     ]
-    (output_dir / "transcripts.json").write_text(json.dumps(transcript_payload, indent=2), encoding="utf-8")
+    (output_dir / "transcripts.json").write_text(json.dumps(transcript_payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
     segment_payload = [
         {
@@ -30,7 +30,7 @@ def persist_outputs(transcripts: Iterable, audio_segments: Iterable, output_dir:
         }
         for segment in audio_segments
     ]
-    (output_dir / "audio_segments.json").write_text(json.dumps(segment_payload, indent=2), encoding="utf-8")
+    (output_dir / "audio_segments.json").write_text(json.dumps(segment_payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 __all__ = ["persist_outputs"]

@@ -34,6 +34,7 @@ def configure_logging(force: bool = False, level: int = logging.INFO) -> None:
     handler = logging.StreamHandler()
     formatter = logging.Formatter("[%(levelname)s] [job=%(job_id)s] %(message)s")
     handler.setFormatter(formatter)
+    handler.addFilter(JobContextFilter())
 
     root_logger.setLevel(level)
     root_logger.addHandler(handler)

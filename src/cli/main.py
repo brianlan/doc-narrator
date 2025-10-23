@@ -89,6 +89,108 @@ def execute_pipeline(
     return result
 
 
+def _prepare_artifacts(
+    *,
+    output_dir: Path,
+    transcripts: Iterable[object],
+    audio_segments: Iterable[object],
+    resume: bool,
+) -> Tuple[List[Dict], List[Dict]]:
+    transcript_records = [_normalise_transcript(item, fallback=index) for index, item in enumerate(transcripts)]
+    segment_records = [_normalise_segment(item, fallback=index) for index, item in enumerate(audio_segments)]
+
+    if resume:
+        transcript_records = _merge_transcripts(output_dir, transcript_records)
+        segment_records = _merge_segments(output_dir, segment_records)
+
+    return transcript_records, segment_records
+
+
+def _normalise_transcript(item: object, fallback: int) -> Dict:
+    page_index = _extract_attr(item, ("page_index", "index"))
+    text = _extract_text(item)
+    language_value = _extract_attr(item, ("language",))
+    language = str(language_value) if language_value else "en"
+    return {
+        "page_index": page_index if page_index is not None else fallback,
+        "text": text,
+        "language": language,
+    }
+
+
+def _normalise_segment(item: object, fallback: int) -> Dict:
+    page_index = _extract_attr(item, ("page_index", "index"))
+    segment_index = _extract_attr(item, ("segment_index", "index"))
+    path_value = _extract_attr(item, ("path",))
+    voice = _extract_attr(item, ("voice",))
+    voice = "" if voice is None else str(voice)
+    if path_value is None:
+        path_value = ""
+    return {
+        "page_index": page_index if page_index is not None else 0,
+        "segment_index": segment_index if segment_index is not None else fallback,
+        "path": str(path_value),
+        "voice": voice,
+    }
+
+
+def _extract_attr(obj: object, attributes: Tuple[str, ...]) -> Optional[int | str]:
+    if isinstance(obj, dict):
+        for attr in attributes:
+            if attr in obj:
+                return obj[attr]
+        return None
+    for attr in attributes:
+        if hasattr(obj, attr):
+            value = getattr(obj, attr)
+            if callable(value):
+                continue
+            if value is not None:
+                return value
+    return None
+
+
+def _extract_text(obj: object) -> str:
+    if isinstance(obj, dict):
+        return str(obj.get("text", ""))
+    return str(getattr(obj, "text", obj))
+
+
+def _merge_transcripts(output_dir: Path, new_records: List[Dict]) -> List[Dict]:
+    transcripts_path = output_dir / "transcripts.json"
+    existing: List[Dict] = []
+    if transcripts_path.exists():
+        existing = json.loads(transcripts_path.read_text(encoding="utf-8") or "[]")
+
+    mapping: Dict[int, Dict] = {
+        int(item["page_index"]): item
+        for item in existing
+        if item.get("page_index") is not None
+    }
+    for record in new_records:
+        mapping[int(record["page_index"])] = record
+
+    return [mapping[key] for key in sorted(mapping)]
+
+
+def _merge_segments(output_dir: Path, new_records: List[Dict]) -> List[Dict]:
+    segments_path = output_dir / "audio_segments.json"
+    existing: List[Dict] = []
+    if segments_path.exists():
+        existing = json.loads(segments_path.read_text(encoding="utf-8") or "[]")
+
+    mapping: Dict[Tuple[int, int], Dict] = {
+        (int(item.get("page_index", 0)), int(item.get("segment_index", 0))): item
+        for item in existing
+    }
+    for record in new_records:
+        key = (int(record.get("page_index", 0)), int(record.get("segment_index", 0)))
+        mapping[key] = record
+
+    sorted_keys = sorted(mapping)
+    return [mapping[key] for key in sorted_keys]
+
+
 @app.command()
 def run(
     config: Path = typer.Option(..., "--config", "-c", help="Path to config YAML."),
@@ -194,105 +296,3 @@ def clean(
 
 if __name__ == "__main__":
     app()
-
-
-def _prepare_artifacts(
-    *,
-    output_dir: Path,
-    transcripts: Iterable[object],
-    audio_segments: Iterable[object],
-    resume: bool,
-) -> Tuple[List[Dict], List[Dict]]:
-    transcript_records = [_normalise_transcript(item, fallback=index) for index, item in enumerate(transcripts)]
-    segment_records = [_normalise_segment(item, fallback=index) for index, item in enumerate(audio_segments)]
-
-    if resume:
-        transcript_records = _merge_transcripts(output_dir, transcript_records)
-        segment_records = _merge_segments(output_dir, segment_records)
-
-    return transcript_records, segment_records
-
-
-def _normalise_transcript(item: object, fallback: int) -> Dict:
-    page_index = _extract_attr(item, ("page_index", "index"))
-    text = _extract_text(item)
-    language_value = _extract_attr(item, ("language",))
-    language = str(language_value) if language_value else "en"
-    return {
-        "page_index": page_index if page_index is not None else fallback,
-        "text": text,
-        "language": language,
-    }
-
-
-def _normalise_segment(item: object, fallback: int) -> Dict:
-    page_index = _extract_attr(item, ("page_index", "index"))
-    segment_index = _extract_attr(item, ("segment_index", "index"))
-    path_value = _extract_attr(item, ("path",))
-    voice = _extract_attr(item, ("voice",))
-    voice = "" if voice is None else str(voice)
-    if path_value is None:
-        path_value = ""
-    return {
-        "page_index": page_index if page_index is not None else 0,
-        "segment_index": segment_index if segment_index is not None else fallback,
-        "path": str(path_value),
-        "voice": voice,
-    }
-
-
-def _extract_attr(obj: object, attributes: Tuple[str, ...]) -> Optional[int | str]:
-    if isinstance(obj, dict):
-        for attr in attributes:
-            if attr in obj:
-                return obj[attr]
-        return None
-    for attr in attributes:
-        if hasattr(obj, attr):
-            value = getattr(obj, attr)
-            if callable(value):
-                continue
-            if value is not None:
-                return value
-    return None
-
-
-def _extract_text(obj: object) -> str:
-    if isinstance(obj, dict):
-        return str(obj.get("text", ""))
-    return str(getattr(obj, "text", obj))
-
-
-def _merge_transcripts(output_dir: Path, new_records: List[Dict]) -> List[Dict]:
-    transcripts_path = output_dir / "transcripts.json"
-    existing: List[Dict] = []
-    if transcripts_path.exists():
-        existing = json.loads(transcripts_path.read_text(encoding="utf-8") or "[]")
-
-    mapping: Dict[int, Dict] = {
-        int(item["page_index"]): item
-        for item in existing
-        if item.get("page_index") is not None
-    }
-    for record in new_records:
-        mapping[int(record["page_index"])] = record
-
-    return [mapping[key] for key in sorted(mapping)]
-
-
-def _merge_segments(output_dir: Path, new_records: List[Dict]) -> List[Dict]:
-    segments_path = output_dir / "audio_segments.json"
-    existing: List[Dict] = []
-    if segments_path.exists():
-        existing = json.loads(segments_path.read_text(encoding="utf-8") or "[]")
-
-    mapping: Dict[Tuple[int, int], Dict] = {
-        (int(item.get("page_index", 0)), int(item.get("segment_index", 0))): item
-        for item in existing
-    }
-    for record in new_records:
-        key = (int(record.get("page_index", 0)), int(record.get("segment_index", 0)))
-        mapping[key] = record
-
-    sorted_keys = sorted(mapping)
-    return [mapping[key] for key in sorted_keys]

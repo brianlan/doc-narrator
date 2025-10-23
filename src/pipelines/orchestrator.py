@@ -6,7 +6,12 @@ from collections.abc import Iterable as IterableABC
 from dataclasses import dataclass
 from itertools import count
 from pathlib import Path
+import asyncio
 import re
+import struct
+import wave
+from functools import lru_cache
+import logging
 from typing import Any, Callable, Dict, Iterable, List, Protocol
 
 from config.schemas import ProcessingConfig
@@ -266,10 +271,75 @@ class NarrationSynthesizeStage:
 
 
 def default_extractor_factory() -> Callable[[ProcessingConfig], Callable[[str], str]]:
+    try:
+        import easyocr  # type: ignore
+    except ImportError:  # pragma: no cover - exercised when dependency missing
+        easyocr = None  # type: ignore[assignment]
+
+    logger = logging.getLogger(__name__)
+
+    if easyocr is not None:
+
+        @lru_cache(maxsize=4)
+        def _cached_reader(lang_key: str, use_gpu: bool):
+            languages = [code for code in lang_key.split(",") if code]
+            return easyocr.Reader(languages, gpu=use_gpu, verbose=False)
+
+    def _resolve_languages(config: ProcessingConfig) -> List[str]:
+        languages = {"en", "ch_sim"}
+        for override in config.language_overrides.values():
+            code = (override or "").strip().lower()
+            if code.startswith("zh"):
+                languages.add("ch_sim")
+            elif code:
+                languages.add(code)
+        return sorted(languages)
+
     def factory(config: ProcessingConfig) -> Callable[[str], str]:
+        languages = _resolve_languages(config)
+        use_gpu = config.gpu_device.lower() != "cpu"
+
+        if easyocr is None:
+            logger.warning(
+                "easyocr is not installed; falling back to filename-based transcripts"
+            )
+
+            def fallback_extractor(image_path: str) -> str:
+                path = Path(image_path)
+                return path.stem
+
+            return fallback_extractor
+
+        lang_key = ",".join(languages)
+
+        try:
+            reader = _cached_reader(lang_key, use_gpu)  # type: ignore[attr-defined]
+        except Exception as exc:  # pragma: no cover - defensive guard
+            logger.error("Failed to initialise easyocr.Reader: %s", exc)
+
+            def emergency_extractor(image_path: str) -> str:
+                path = Path(image_path)
+                return path.stem
+
+            return emergency_extractor
+
         def extractor(image_path: str) -> str:
-            path = Path(image_path)
-            return f"Transcription for {path.name}"
+            try:
+                results = reader.readtext(
+                    str(image_path),
+                    detail=0,
+                    paragraph=True,
+                )
+            except Exception as exc:  # pragma: no cover - runtime OCR failures
+                logger.error("OCR failed for %s: %s", image_path, exc)
+                return ""
+
+            lines = []
+            for fragment in results:
+                line = (fragment or "").strip()
+                if line:
+                    lines.append(line)
+            return "\n".join(lines)
 
         return extractor
 
@@ -313,16 +383,86 @@ def default_voice_resolver_factory() -> Callable[[ProcessingConfig], Callable[[T
 
 
 def default_synthesizer_factory(audio_output_dir: Path) -> Callable[[ProcessingConfig], Callable[[str, str], Path]]:
+    try:
+        import edge_tts  # type: ignore
+    except ImportError:  # pragma: no cover - dependency may be optional
+        edge_tts = None  # type: ignore[assignment]
+
+    logger = logging.getLogger(__name__)
+    semaphore = asyncio.Semaphore(1)
+
+    def _write_silence(target: Path, *, duration_seconds: float = 1.0) -> None:
+        sample_rate = 16000
+        frames = max(sample_rate, int(sample_rate * max(duration_seconds, 0.1)))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(target), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)  # 16-bit PCM
+            handle.setframerate(sample_rate)
+            silence_frame = struct.pack("<h", 0)
+            handle.writeframes(silence_frame * frames)
+
+    async def _stream_edge_tts(text: str, voice: str, target: Path) -> None:
+        communicator = edge_tts.Communicate(text, voice)  # type: ignore[misc]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        async with semaphore:
+            with target.open("wb") as handle:
+                async for chunk in communicator.stream():
+                    if chunk["type"] == "audio":
+                        handle.write(chunk["data"])
+
+    def _run_async(factory: Callable[[], Any]) -> None:
+        try:
+            asyncio.run(factory())
+        except RuntimeError:
+            try:
+                running_loop = asyncio.get_running_loop()
+            except RuntimeError as exc:  # pragma: no cover - propagate if no running loop
+                raise exc
+            if running_loop.is_running():
+                new_loop = asyncio.new_event_loop()
+                try:
+                    new_loop.run_until_complete(factory())
+                finally:
+                    new_loop.close()
+            else:  # pragma: no cover - unexpected branch
+                raise
+
     def factory(config: ProcessingConfig) -> Callable[[str, str], Path]:
         audio_output_dir.mkdir(parents=True, exist_ok=True)
         sequence = count()
 
-        def synthesizer(text: str, voice: str) -> Path:  # pragma: no cover - thin wrapper
+        if edge_tts is None:
+            logger.warning(
+                "edge-tts is not installed; generating silent WAV placeholders instead of narrated audio"
+            )
+
+            def synthesizer(text: str, voice: str) -> Path:
+                index = next(sequence)
+                target = audio_output_dir / f"segment_{index:04d}.wav"
+                duration = max(1.0, min(10.0, len(text) / 40 or 1.0))
+                _write_silence(target, duration_seconds=duration)
+                return target
+
+            return synthesizer
+
+        def synthesizer(text: str, voice: str) -> Path:
             index = next(sequence)
-            filename = f"segment_{index:04d}.wav"
-            target = audio_output_dir / filename
-            target.write_text(text or "", encoding="utf-8")
-            return target
+            target = audio_output_dir / f"segment_{index:04d}.mp3"
+            try:
+                _run_async(lambda: _stream_edge_tts(text, voice, target))
+                return target
+            except Exception as exc:  # pragma: no cover - runtime failure fallback
+                logger.error("edge-tts synthesis failed: %s", exc)
+                if target.exists():
+                    try:
+                        target.unlink()
+                    except OSError:
+                        logger.debug("Unable to remove incomplete audio artifact %s", target)
+                fallback = audio_output_dir / f"segment_{index:04d}_fallback.wav"
+                duration = max(1.0, min(10.0, len(text) / 40 or 1.0))
+                _write_silence(fallback, duration_seconds=duration)
+                return fallback
 
         return synthesizer
 
