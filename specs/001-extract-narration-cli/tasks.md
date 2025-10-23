@@ -59,19 +59,19 @@
 
 ### Tests for User Story 1 (MANDATORY - execute before implementation) ⚠️
 
-- [ ] T019 [P] [US1] Create end-to-end failing integration test for PDF/image-to-audio flow in `tests/integration/test_full_pdf_flow.py`
-- [ ] T020 [P] [US1] Add pdf-to-image ordering unit tests in `tests/unit/test_pdf_ingest.py`
-- [ ] T021 [P] [US1] Add image-folder ingestion unit tests ensuring ordering in `tests/unit/test_image_ingest.py`
-- [ ] T022 [P] [US1] Add VLM filtering rules unit tests in `tests/unit/test_vlm_extraction.py`
-- [ ] T023 [P] [US1] Add audio splitting threshold unit tests in `tests/unit/test_tts_synthesis.py`
+- [X] T019 [P] [US1] Create end-to-end failing integration test for PDF/image-to-audio flow in `tests/integration/test_full_pdf_flow.py`
+- [X] T020 [P] [US1] Add pdf-to-image ordering unit tests in `tests/unit/test_pdf_ingest.py`
+- [X] T021 [P] [US1] Add image-folder ingestion unit tests ensuring ordering in `tests/unit/test_image_ingest.py`
+- [X] T022 [P] [US1] Add VLM filtering rules unit tests in `tests/unit/test_vlm_extraction.py`
+- [X] T023 [P] [US1] Add audio splitting threshold unit tests in `tests/unit/test_tts_synthesis.py`
 
 ### Implementation for User Story 1
 
-- [ ] T024 [US1] Implement PDF ingestion pipeline with ordering and orientation handling in `src/pipelines/pdf_ingest.py`
-- [ ] T025 [US1] Implement image-folder ingestion pipeline preserving supplied order in `src/pipelines/image_ingest.py`
-- [ ] T026 [US1] Implement VLM extraction pipeline enforcing exclusion of headers/footers in `src/pipelines/vlm_extraction.py`
-- [ ] T027 [US1] Implement TTS synthesis pipeline with duration-based splitting in `src/pipelines/tts_synthesis.py`
-- [ ] T028 [US1] Persist transcripts and metadata bundle in `src/utils/output_packager.py`
+- [X] T024 [US1] Implement PDF ingestion pipeline with ordering and orientation handling in `src/pipelines/pdf_ingest.py`
+- [X] T025 [US1] Implement image-folder ingestion pipeline preserving supplied order in `src/pipelines/image_ingest.py`
+- [X] T026 [US1] Implement VLM extraction pipeline enforcing exclusion of headers/footers in `src/pipelines/vlm_extraction.py`
+- [X] T027 [US1] Implement TTS synthesis pipeline with duration-based splitting in `src/pipelines/tts_synthesis.py`
+- [X] T028 [US1] Persist transcripts and metadata bundle in `src/utils/output_packager.py`
 - [ ] T029 [US1] Orchestrate ingest→extract→synthesize flow in `src/pipelines/orchestrator.py`
 - [ ] T030 [US1] Wire `narrate run` command to orchestrator outputs in `src/cli/main.py`
 

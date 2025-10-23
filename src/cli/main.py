@@ -55,6 +55,8 @@ def run(
     _ensure_model_path(cfg)
     mode = "resume" if resume else "fresh"
     typer.echo(f"Starting {mode} run for {cfg.input_path}")
+    typer.echo("Narration pipeline not yet implemented", err=False)
+    raise typer.Exit(code=1)
 
 
 @app.command()
